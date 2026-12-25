@@ -27,6 +27,28 @@ async function loadRooms(force = false): Promise<Room[]> {
   }
 }
 
+// Комнату, доступную в активном ретрите, нельзя отключить в справочнике.
+async function assertRoomCanBeDisabled(roomId: number): Promise<void> {
+  const room = await db.rooms.getById(roomId);
+
+  if (!room?.is_available) {
+    return;
+  }
+
+  const activeRetreats = (await db.retreats.getAll()).filter(retreat => retreat.is_active);
+  const usage = await Promise.all(activeRetreats.map(async retreat => ({
+    title: retreat.title,
+    retreatRooms: await db.retreatRooms.getByRetreatId(retreat.id),
+  })));
+  const titles = usage
+    .filter(item => item.retreatRooms.some(retreatRoom => retreatRoom.room_id === roomId))
+    .map(item => item.title);
+
+  if (titles.length > 0) {
+    throw new Error(`The room is available in active retreats: ${titles.join(", ")}.`);
+  }
+}
+
 const roomsService = {
   getRooms: async (): Promise<Room[]> => {
     return loadRooms();
@@ -47,6 +69,10 @@ const roomsService = {
   },
 
   updateRoom: async (id: number, changes: UpdateRoom): Promise<Room> => {
+    if (changes.is_available === false) {
+      await assertRoomCanBeDisabled(id);
+    }
+
     const updatedRoom = await db.rooms.update(id, changes);
     await loadRooms(true);
     return updatedRoom;

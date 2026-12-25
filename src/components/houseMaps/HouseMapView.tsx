@@ -1,5 +1,6 @@
 'use client';
 
+import KeyBadge from "@/components/common/KeyBadge";
 import { useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import type {
@@ -266,11 +267,24 @@ export default function HouseMapView(props: HouseMapViewProps) {
     }
   };
 
+  const onKeyAction = async (targetGuest: Guest, command: (id: number) => Promise<void>) => {
+    clearActions();
+    setActionError("");
+
+    try {
+      await command(targetGuest.id);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : strActionError);
+    }
+  };
+
   const onGuestMenuAction = (targetGuest: Guest, action: GuestAction) => {
     if (action === "move_room") {
       startRoomSelection(targetGuest);
     } else if (action === "swap_room") {
       startGuestSelection(targetGuest);
+    } else if (action === "give_key" || action === "return_key") {
+      void onKeyAction(targetGuest, action === "give_key" ? retreatContext.giveKey : retreatContext.returnKey);
     } else if (guestStatusesService.isStatusAction(action)) {
       void onGuestStatusAction(targetGuest, action);
     }
@@ -505,6 +519,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
         return {
           id: roomGuest.id,
           name,
+          keyStatus: roomGuest.key_status,
           shortName: roomGuest.name.trim().split(/\s+/)[0] ?? roomGuest.name,
           className,
           onClickHandler: onGuestClickHandler,
@@ -596,6 +611,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
       return {
         id: roomGuest.id,
         name: guestName,
+        keyStatus: roomGuest.key_status,
         className,
         isDisabled: selectionMode === "room"
           || (selectionMode === "guest" && !isGuestSelectable),
@@ -660,6 +676,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
         id: roomGuest.id,
         roomName,
         guestName,
+        keyStatus: roomGuest.key_status,
         statusLabel: guestStatusesService.getStatusLabel(status),
         statusBadgeClassName: guestStatusesService.getStatusBadgeClassName(status),
         isSelectable: canSelectGuest(roomGuest),
@@ -762,6 +779,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
                                 className={roomGuest.className}
                               >
                                 {roomGuest.shortName}
+                                <KeyBadge status={roomGuest.keyStatus} compact />
                               </button>
                               <span
                                 role="tooltip"
@@ -807,7 +825,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
                             </button>
                           </td>
                           <td className="px-4 py-3">{row.roomName}</td>
-                          <td className="px-4 py-3">{row.guestName}</td>
+                          <td className="px-4 py-3">{row.guestName}<KeyBadge status={row.keyStatus} compact /></td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${row.statusBadgeClassName}`}>
                               {row.statusLabel}
@@ -858,6 +876,7 @@ export default function HouseMapView(props: HouseMapViewProps) {
                                         className={roomGuest.className}
                                       >
                                         {roomGuest.name}
+                                        <KeyBadge status={roomGuest.keyStatus} compact />
                                       </button>
                                     ))}
                                   </div>

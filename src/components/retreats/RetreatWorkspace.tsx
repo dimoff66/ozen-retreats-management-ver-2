@@ -7,6 +7,7 @@ import HistoryPanel from "@/components/history/HistoryPanel";
 import ManagerArrivalPanel from "@/components/retreats/ManagerArrivalPanel";
 import TaxiRidesPanel from "@/components/taxis/TaxiRidesPanel";
 import GuestsList from "@/components/guests/GuestsList";
+import RoomingPanel from "@/components/rooming/RoomingPanel";
 import RetreatRoomsForm from "@/components/retreats/RetreatRoomsForm";
 import { RetreatProvider, useRetreat } from "@/contexts/RetreatContext";
 import type { Retreat } from "@/services/database";
@@ -22,6 +23,7 @@ type RetreatTab = {
 const tabsByRole: Record<string, RetreatTab[]> = {
   admin: [
     { label: "Guests" },
+    { label: "Rooming" },
     { label: "Rooms" },
     { label: "Taxis" },
     { label: "Map" },
@@ -31,12 +33,14 @@ const tabsByRole: Record<string, RetreatTab[]> = {
   ],
   manager: [
     { label: "Guests" },
+    { label: "Rooming" },
     { label: "Map", mapMode: "normal" },
     { label: "Meeting" },
     { label: "Check in" },
   ],
   organizer: [
     { label: "Guests" },
+    { label: "Rooming" },
     { label: "View", mapMode: "normal" },
     { label: "Taxis" },
     { label: "History" },
@@ -193,6 +197,7 @@ export default function RetreatWorkspace() {
   const canUseArrivalWorkflow = user.role === "manager" || user.role === "admin";
   const showMeeting = activeTabName === "Meeting" && canUseArrivalWorkflow;
   const showCheckIn = activeTabName === "Check in" && canUseArrivalWorkflow;
+  const showRooming = activeTabName === "Rooming";
   const showRooms = activeTabName === "Rooms" && isAdmin;
   const showTaxis = activeTabName === "Taxis";
   const showMap = activeTab?.mapMode !== undefined;
@@ -246,6 +251,7 @@ export default function RetreatWorkspace() {
             </nav>
             <div className="project-retreat-content">
               {showGuests && <GuestsList showTitle={false} />}
+              {showRooming && <RoomingPanel showTitle={false} />}
               {showMeeting && <ManagerArrivalPanel mode="meeting" showTitle={false} />}
               {showCheckIn && <ManagerArrivalPanel mode="check-in" showTitle={false} />}
               {showRooms && <RetreatRoomsForm onCloseActionClick={onRoomsCloseActionClick} showTitle={false} />}

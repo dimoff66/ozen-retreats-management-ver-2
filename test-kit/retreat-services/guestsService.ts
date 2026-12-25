@@ -54,6 +54,7 @@ export async function testUpdateGuest(input: UpdateGuestTestInput): Promise<Serv
     const before = await guestsService.getGuestById(input.guestId);
     assertTest(before !== null, "Guest does not exist before update test.");
 
+    const statusBefore = (await guestStatusesService.getLatestForRetreat(input.retreatId)).get(input.guestId)?.status ?? "booked";
     const updated = await guestsService.updateGuest(input.guestId, input.changes, input.updatedBy);
     const loaded = await guestsService.getGuestById(input.guestId);
 
@@ -70,7 +71,7 @@ export async function testUpdateGuest(input: UpdateGuestTestInput): Promise<Serv
       const latest = await guestStatusesService.getLatestForRetreat(input.retreatId);
       const status = latest.get(input.guestId);
 
-      assertTest(status?.status === "booked", "Changing room did not create booked status.");
+      assertTest(status?.status === statusBefore, "Changing room changed the guest status.");
 
       if (input.expectedRoomLabel !== undefined) {
         assertTest(status?.room === input.expectedRoomLabel, "Room-change status label does not match.");
@@ -98,6 +99,9 @@ export async function testSwapGuestRooms(input: SwapRoomsTestInput): Promise<Ser
     assertTest(beforeFirst !== null && beforeSecond !== null, "Both guests must exist before swap test.");
     assertTest(beforeFirst.room_id !== null && beforeSecond.room_id !== null, "Both guests need rooms before swap test.");
 
+    const statusesBefore = await guestStatusesService.getLatestForRetreat(input.retreatId);
+    const getStatusBefore = (guestId: number) => statusesBefore.get(guestId)?.status ?? "booked";
+
     await guestsService.swapRooms(input.firstGuestId, input.secondGuestId, input.updatedBy);
 
     const [afterFirst, afterSecond, latest] = await Promise.all([
@@ -108,8 +112,8 @@ export async function testSwapGuestRooms(input: SwapRoomsTestInput): Promise<Ser
 
     assertTest(afterFirst?.room_id === beforeSecond.room_id, "First guest did not receive second guest room.");
     assertTest(afterSecond?.room_id === beforeFirst.room_id, "Second guest did not receive first guest room.");
-    assertTest(latest.get(input.firstGuestId)?.status === "booked", "First guest swap status is not booked.");
-    assertTest(latest.get(input.secondGuestId)?.status === "booked", "Second guest swap status is not booked.");
+    assertTest(latest.get(input.firstGuestId)?.status === getStatusBefore(input.firstGuestId), "First guest swap changed the status.");
+    assertTest(latest.get(input.secondGuestId)?.status === getStatusBefore(input.secondGuestId), "Second guest swap changed the status.");
 
     if (input.expectedFirstRoomLabel !== undefined) {
       assertTest(

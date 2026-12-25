@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ChangeEvent, SyntheticEvent } from "react";
 import HouseMapView from "@/components/houseMaps/HouseMapView";
+import type { KeyStatus } from "@/services/guestKeysService";
 import { useRetreat } from "@/contexts/RetreatContext";
 import type { CreateGuest, Guest, Room } from "@/services/database";
 
@@ -25,6 +26,11 @@ export default function GuestForm(props: GuestFormProps) {
   const strChooseRoom = "Choose on map";
   const strClearRoom = "Clear room";
   const strNewGuest = "new guest";
+  const strKey = "Key";
+  const strNoKey = "No key";
+  const strHasKey = "Has key";
+  const strKeyReturned = "Key returned";
+  const strRoomChanged = "Room changed";
   const strSave = "Save";
   const strCancel = "Cancel";
 
@@ -37,11 +43,19 @@ export default function GuestForm(props: GuestFormProps) {
   const [arrivalDate, setArrivalDate] = useState(props.guest?.arrival_date ?? "");
   const [dietNotes, setDietNotes] = useState(props.guest?.diet_notes ?? "");
   const [roomId, setRoomId] = useState(props.guest?.room_id?.toString() ?? "");
+  // null: the checkbox was not touched, so key_status is not sent and a newer key stays where it is.
+  const [keyChoice, setKeyChoice] = useState<KeyStatus | null>(null);
   const [isRoomMapOpen, setIsRoomMapOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const selectedRoomId = roomId ? Number(roomId) : null;
   const roomLabel = retreatContext.getRoomDisplayNameById(selectedRoomId) || strNoRoom;
+  const currentGuest = retreatContext.snapshot?.guests.find(guest => guest.id === props.guest?.id) ?? props.guest;
+  const isNotComing = currentGuest !== null
+    && retreatContext.snapshot?.latestStatuses.get(currentGuest.id)?.status === "not_coming";
+  const isRoomChanged = currentGuest !== null && selectedRoomId !== currentGuest.room_id;
+  const isKeyDisabled = selectedRoomId === null || isNotComing || isRoomChanged;
+  const keyValue: KeyStatus = isRoomChanged ? "none" : keyChoice ?? currentGuest?.key_status ?? "none";
   const roomSelectionTarget = {
     guestId: props.guest?.id ?? null,
     name: name.trim() || props.guest?.name || strNewGuest,
@@ -54,6 +68,10 @@ export default function GuestForm(props: GuestFormProps) {
 
   const onOrganizerChange = (event: ChangeEvent<HTMLInputElement>) => {
     setIsOrganizer(event.target.checked);
+  };
+
+  const onKeyChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    setKeyChoice(event.target.value as KeyStatus);
   };
 
   const onArrivalDateChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -92,6 +110,10 @@ export default function GuestForm(props: GuestFormProps) {
       diet_notes: dietNotes || null,
       room_id: roomId ? Number(roomId) : null,
     };
+
+    if (keyChoice !== null && !isKeyDisabled && keyChoice !== currentGuest?.key_status) {
+      data.key_status = keyChoice;
+    }
 
     setIsSaving(true);
 
@@ -132,6 +154,17 @@ export default function GuestForm(props: GuestFormProps) {
             <input type="checkbox" checked={isOrganizer} onChange={onOrganizerChange} />
             <span>{strOrganizer}</span>
           </label>
+          {isEditMode && (
+            <label className="mb-4 flex items-center gap-2">
+              <span>{strKey}</span>
+              <select value={keyValue} disabled={isKeyDisabled} onChange={onKeyChange} className="rounded border px-2 py-1">
+                <option value="none">{strNoKey}</option>
+                <option value="issued">{strHasKey}</option>
+                <option value="returned">{strKeyReturned}</option>
+              </select>
+              {isRoomChanged && <span className="text-xs text-gray-500">{strRoomChanged}</span>}
+            </label>
+          )}
           <div className="mb-4">
             <label className="mb-1 block text-sm font-medium">{strArrivalDate}</label>
             <input type="date" value={arrivalDate} onChange={onArrivalDateChange} className="w-full rounded-md border border-gray-300 px-3 py-2" />

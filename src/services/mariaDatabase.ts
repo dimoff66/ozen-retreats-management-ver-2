@@ -1,3 +1,4 @@
+import type { GuestKeyChange } from "./guestKeysService";
 import type {
   CreateGuest,
   CreateGuestStatus,
@@ -259,17 +260,22 @@ const mariaDb = {
     update: async (
       id: number,
       changes: UpdateGuest,
-      status?: CreateGuestStatus
+      status?: CreateGuestStatus,
+      keyChanges: GuestKeyChange[] = []
     ): Promise<Guest> => {
-      return callMariaDb<Guest>("guests", "update", [id, changes, status]);
+      return callMariaDb<Guest>("guests", "update", [id, changes, status, keyChanges]);
     },
 
     swapRooms: async (data: SwapGuestRoomsData): Promise<SwapGuestRoomsResult> => {
       return callMariaDb<SwapGuestRoomsResult>("guests", "swapRooms", [data]);
     },
 
-    delete: async (id: number): Promise<void> => {
-      await callMariaDb<null>("guests", "delete", [id]);
+    setKeys: async (keyChanges: GuestKeyChange[]): Promise<void> => {
+      await callMariaDb<null>("guests", "setKeys", [keyChanges]);
+    },
+
+    delete: async (id: number, keyChanges: GuestKeyChange[] = []): Promise<void> => {
+      await callMariaDb<null>("guests", "delete", [id, keyChanges]);
     },
   },
 
@@ -278,8 +284,8 @@ const mariaDb = {
       return callMariaDb<GuestStatus[]>("guestStatuses", "getByRetreatId", [retreatId]);
     },
 
-    create: async (guestStatus: CreateGuestStatus): Promise<GuestStatus> => {
-      return callMariaDb<GuestStatus>("guestStatuses", "create", [guestStatus]);
+    create: async (guestStatus: CreateGuestStatus, keyChanges: GuestKeyChange[] = []): Promise<GuestStatus> => {
+      return callMariaDb<GuestStatus>("guestStatuses", "create", [guestStatus, keyChanges]);
     },
   },
 

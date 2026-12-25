@@ -198,3 +198,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable-or-anon-key>
 `NEXT_PUBLIC_`.
 
 - Retreat-scoped компоненты получают отображаемое имя комнаты по `roomId` через `RetreatContext`; поиск `room + house` ради presentation string внутри компонента не допускается.
+
+## Rooming и ключи
+
+- `roomingService` готовит данные вкладки Rooming из snapshot ретрита (чистые функции).
+- `guestKeysService` рассчитывает изменения ключей; адаптеры только записывают их.
+- Компоненты: `components/rooming/`, общие `GuestCardMenu` и `KeyBadge`.

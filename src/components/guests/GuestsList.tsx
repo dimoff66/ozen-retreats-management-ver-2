@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ChangeEvent, MouseEvent } from "react";
 import ActionBar from "@/components/common/ActionBar";
+import KeyBadge from "@/components/common/KeyBadge";
 import GuestForm from "@/components/guests/GuestForm";
 import HouseMapView from "@/components/houseMaps/HouseMapView";
 import { useCurrentUser } from "@/contexts/CurrentUserContext";
@@ -180,6 +181,17 @@ export default function GuestsList(props: GuestsListProps) {
       return;
     }
 
+    if (action === "give_key" || action === "return_key") {
+      setActionError("");
+
+      try {
+        await (action === "give_key" ? retreatContext.giveKey(guest.id) : retreatContext.returnKey(guest.id));
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : strLoadError);
+      }
+      return;
+    }
+
     if (!guestStatusesService.isStatusAction(action)) {
       return;
     }
@@ -260,6 +272,7 @@ export default function GuestsList(props: GuestsListProps) {
     return {
       id: guest.id,
       name,
+      keyStatus: guest.key_status,
       arrivalText,
       dietText,
       roomName,
@@ -339,7 +352,7 @@ export default function GuestsList(props: GuestsListProps) {
               {visibleGuestRows.map(guest => (
                 <tr key={guest.id} onClick={guest.onRowClick} className={guest.isSelected ? "project-data-row project-data-row-selected" : "project-data-row"}>
                   <td>
-                    <div className="project-guest-name">{guest.name}</div>
+                    <div className="project-guest-name">{guest.name}<KeyBadge status={guest.keyStatus} compact /></div>
                     {guest.arrivalText && (
                       <div className="project-guest-arrival">{guest.arrivalText}</div>
                     )}

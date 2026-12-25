@@ -1,3 +1,5 @@
+import { planKeyOnCheckIn, planKeyRelease } from "./guestKeysService";
+import type { GuestKeyChange } from "./guestKeysService";
 import db from "./database";
 import type { GuestStatus } from "./database";
 import roomsService from "./roomsService";
@@ -246,7 +248,8 @@ const guestStatusesService = {
     guestId: number,
     status: GuestStatusValue,
     roomId: number | null,
-    updatedBy: number
+    updatedBy: number,
+    keyChanges: GuestKeyChange[] = []
   ): Promise<GuestStatus> => {
     let roomName: string | null = null;
 
@@ -272,7 +275,7 @@ const guestStatusesService = {
       status,
       room: roomName,
       updated_by: updatedBy,
-    });
+    }, keyChanges);
   },
 
   // Применяет status-action только если оно допустимо из текущего статуса гостя.
@@ -290,8 +293,22 @@ const guestStatusesService = {
       throw new Error(`Action ${action} is not available for status ${currentStatus}.`);
     }
 
+    let keyChanges: GuestKeyChange[] = [];
+
+    if (action === "check_in" || action === "cancel_check_in" || action === "not_coming") {
+      const [guests, statuses] = await Promise.all([
+        db.guests.getByRetreatId(retreatId),
+        db.guestStatuses.getByRetreatId(retreatId),
+      ]);
+      const planKeys = action === "check_in"
+        ? () => planKeyOnCheckIn(guests, getLatestGuestStatuses(statuses), guestId)
+        : () => planKeyRelease(guests, getLatestGuestStatuses(statuses), [guestId]);
+
+      keyChanges = planKeys();
+    }
+
     return guestStatusesService.createStatus(
-      retreatId, guestId, nextStatus, roomId, updatedBy
+      retreatId, guestId, nextStatus, roomId, updatedBy, keyChanges
     );
   },
 };

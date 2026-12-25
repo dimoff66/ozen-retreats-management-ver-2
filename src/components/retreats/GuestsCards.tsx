@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { ChangeEvent, MouseEvent } from "react";
+import type { ChangeEvent } from "react";
+import GuestCardMenu from "@/components/common/GuestCardMenu";
+import KeyBadge from "@/components/common/KeyBadge";
+import type { KeyStatus } from "@/services/guestKeysService";
 import type { Guest } from "@/services/database";
 import type { GuestMenuAction } from "@/services/guestsService";
 
@@ -11,6 +14,7 @@ export type GuestCardRow = {
   statusBadgeClassName: string;
   isPending: boolean;
   showStatus: boolean;
+  keyStatus: KeyStatus;
   fallbackCaption: string;
   menuActions: GuestMenuAction[];
 };
@@ -38,7 +42,6 @@ type GuestsCardsProps<T extends GuestCardRow> = {
 
 export default function GuestsCards<T extends GuestCardRow>(props: GuestsCardsProps<T>) {
   const strSearch = "Search guests";
-  const strGuestActions = "Guest actions";
   const [searchText, setSearchText] = useState("");
   const normalizedSearchText = searchText.trim().toLocaleLowerCase();
   const groups = new Map<
@@ -100,23 +103,10 @@ export default function GuestsCards<T extends GuestCardRow>(props: GuestsCardsPr
         .join("")
         .slice(0, 2)
         .toUpperCase();
-      const menuActions = guest.menuActions.map(menuAction => {
-        const onClickHandler = (event: MouseEvent<HTMLButtonElement>) => {
-          event.currentTarget.closest("details")?.removeAttribute("open");
-          menuAction.action();
-        };
-
-        return {
-          ...menuAction,
-          onClickHandler,
-        };
-      });
-
       return {
         guest,
         actionButton,
         initials,
-        menuActions,
       };
     });
 
@@ -152,7 +142,7 @@ export default function GuestsCards<T extends GuestCardRow>(props: GuestsCardsPr
               {group.showMainLabel && <h3 className="project-card-group-main-title">{group.mainLabel}</h3>}
               {group.label && <h4 className="project-card-group-title">{group.label}</h4>}
               <div className="project-guest-card-grid">
-                {group.rows.map(({ guest, actionButton, initials, menuActions }) => (
+                {group.rows.map(({ guest, actionButton, initials }) => (
                   <article key={guest.guest.id} className="project-guest-card">
                     <span className="project-guest-avatar">{initials}</span>
                     <div className="project-guest-card-copy">
@@ -179,6 +169,7 @@ export default function GuestsCards<T extends GuestCardRow>(props: GuestsCardsPr
                               {guest.taxiNumber}
                             </span>
                           )}
+                          <KeyBadge status={guest.keyStatus} />
                         </div>
                         <div className="project-guest-card-actions">
                           {actionButton ? (
@@ -193,29 +184,7 @@ export default function GuestsCards<T extends GuestCardRow>(props: GuestsCardsPr
                           ) : guest.fallbackCaption && (
                             <span className="project-fallback-caption">{guest.fallbackCaption}</span>
                           )}
-                          {menuActions.length > 0 && (
-                            <details className="project-card-menu">
-                              <summary aria-label={strGuestActions} title={strGuestActions}>
-                                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current">
-                                  <circle cx="12" cy="5" r="1.8" />
-                                  <circle cx="12" cy="12" r="1.8" />
-                                  <circle cx="12" cy="19" r="1.8" />
-                                </svg>
-                              </summary>
-                              <div className="project-card-menu-popover">
-                                {menuActions.map(menuAction => (
-                                  <button
-                                    key={menuAction.id}
-                                    type="button"
-                                    disabled={guest.isPending}
-                                    onClick={menuAction.onClickHandler}
-                                  >
-                                    {menuAction.caption}
-                                  </button>
-                                ))}
-                              </div>
-                            </details>
-                          )}
+                          <GuestCardMenu actions={guest.menuActions} isPending={guest.isPending} />
                         </div>
                       </div>
                     </div>

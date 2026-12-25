@@ -1,3 +1,4 @@
+import type { GuestKeyChange, KeyStatus } from "./guestKeysService";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
@@ -73,6 +74,7 @@ export type Guest = {
   arrival_date: string | null;
   diet_notes: string | null;
   room_id: number | null;
+  key_status: KeyStatus;
   created_at: string;
 };
 
@@ -166,6 +168,7 @@ export type CreateGuest = {
   arrival_date?: string | null;
   diet_notes?: string | null;
   room_id?: number | null;
+  key_status?: KeyStatus;
 };
 
 export type UpdateGuest = Partial<CreateGuest>;
@@ -181,6 +184,7 @@ export type CreateGuestStatus = {
 export type CreateGuestStatusForNewGuest = Omit<CreateGuestStatus, "guest_id">;
 
 export type SwapGuestRoomsData = {
+  keyChanges?: GuestKeyChange[];
   firstGuestId: number;
   firstGuestChanges: UpdateGuest;
   firstStatus: CreateGuestStatus;
@@ -955,13 +959,15 @@ const db = {
     update: async (
       id: number,
       changes: UpdateGuest,
-      status?: CreateGuestStatus
+      status?: CreateGuestStatus,
+      keyChanges: GuestKeyChange[] = []
     ): Promise<Guest> => {
-      if (status) {
+      if (status || keyChanges.length) {
         const { data, error } = await supabase.rpc("update_guest_with_status", {
           p_id: id,
           p_changes: changes,
-          p_status: status,
+          p_status: status ?? null,
+          p_key_changes: keyChanges,
         });
 
         if (error) {
@@ -993,6 +999,7 @@ const db = {
         p_second_guest_id: data.secondGuestId,
         p_second_guest_changes: data.secondGuestChanges,
         p_second_status: data.secondStatus,
+        p_key_changes: data.keyChanges ?? [],
       });
 
       if (error) {
@@ -1002,7 +1009,25 @@ const db = {
       return result as SwapGuestRoomsResult;
     },
 
-    delete: async (id: number): Promise<void> => {
+    setKeys: async (keyChanges: GuestKeyChange[]): Promise<void> => {
+      const { error } = await supabase.rpc("set_guest_keys", { p_key_changes: keyChanges });
+
+      if (error) {
+        throwDatabaseError("Failed to update room keys", error);
+      }
+    },
+
+    delete: async (id: number, keyChanges: GuestKeyChange[] = []): Promise<void> => {
+      if (keyChanges.length) {
+        const { error } = await supabase.rpc("delete_guest_with_keys", { p_id: id, p_key_changes: keyChanges });
+
+        if (error) {
+          throwDatabaseError("Failed to delete guest", error);
+        }
+
+        return;
+      }
+
       const { error } = await supabase
         .from("guests")
         .delete()
@@ -1036,7 +1061,20 @@ const db = {
       return data as GuestStatus[];
     },
 
-    create: async (guestStatus: CreateGuestStatus): Promise<GuestStatus> => {
+    create: async (guestStatus: CreateGuestStatus, keyChanges: GuestKeyChange[] = []): Promise<GuestStatus> => {
+      if (keyChanges.length) {
+        const { data, error } = await supabase.rpc("create_guest_status_with_keys", {
+          p_status: guestStatus,
+          p_key_changes: keyChanges,
+        });
+
+        if (error) {
+          throwDatabaseError("Failed to create guest status", error);
+        }
+
+        return data as GuestStatus;
+      }
+
       const { data, error } = await supabase
         .from("guest_statuses")
         .insert(guestStatus)

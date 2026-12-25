@@ -1,4 +1,5 @@
 import type { ExecuteValues } from "mysql2";
+import type { GuestKeyChange } from "@/services/guestKeysService";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type {
   CreateGuest,
@@ -281,10 +282,34 @@ const roomColumns = ["room_number", "house_id", "is_available"] as const;
 const houseMapColumns = ["house_id", "bg_image_url", "room_positions"] as const;
 const retreatColumns = ["title", "start_date", "end_date", "is_active"] as const;
 const retreatRoomColumns = ["retreat_id", "room_id", "max_guests"] as const;
+async function runTransaction<T>(work: (connection: PoolConnection) => Promise<T>): Promise<T> {
+  const connection = await getMariaDbPool().getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+// keyChanges arrives as null when the client omits it.
+async function applyKeyChanges(connection: PoolConnection, keyChanges?: GuestKeyChange[] | null): Promise<void> {
+  for (const change of keyChanges ?? []) {
+    await connection.execute("update `guests` set key_status = ? where id = ?", [change.key_status, change.id]);
+  }
+}
+
 const guestColumns = [
   "retreat_id",
   "name",
   "is_organizer",
+  "key_status",
   "arrival_date",
   "diet_notes",
   "room_id",
@@ -562,37 +587,19 @@ const mariaDbServer = {
     update: async (
       id: number,
       changes: UpdateGuest,
-      status?: CreateGuestStatus
+      status?: CreateGuestStatus,
+      keyChanges?: GuestKeyChange[]
     ): Promise<Guest> => {
-      if (!status) {
-        return updateById<Guest>("guests", id, changes, guestColumns);
-      }
+      return runTransaction(async connection => {
+        const updatedGuest = await updateByIdWithConnection<Guest>(connection, "guests", id, changes, guestColumns);
 
-      const connection = await getMariaDbPool().getConnection();
+        if (status) {
+          await insertByIdWithConnection<GuestStatus>(connection, "guest_statuses", status, guestStatusColumns);
+        }
 
-      try {
-        await connection.beginTransaction();
-        const updatedGuest = await updateByIdWithConnection<Guest>(
-          connection,
-          "guests",
-          id,
-          changes,
-          guestColumns
-        );
-        await insertByIdWithConnection<GuestStatus>(
-          connection,
-          "guest_statuses",
-          status,
-          guestStatusColumns
-        );
-        await connection.commit();
+        await applyKeyChanges(connection, keyChanges);
         return updatedGuest;
-      } catch (error) {
-        await connection.rollback();
-        throw error;
-      } finally {
-        connection.release();
-      }
+      });
     },
 
     swapRooms: async (data: SwapGuestRoomsData): Promise<SwapGuestRoomsResult> => {
@@ -626,6 +633,7 @@ const mariaDbServer = {
           data.secondStatus,
           guestStatusColumns
         );
+        await applyKeyChanges(connection, data.keyChanges);
         await connection.commit();
 
         return { firstGuest, secondGuest };
@@ -637,8 +645,15 @@ const mariaDbServer = {
       }
     },
 
-    delete: async (id: number): Promise<void> => {
-      await deleteById("guests", id);
+    setKeys: async (keyChanges: GuestKeyChange[]): Promise<void> => {
+      await runTransaction(connection => applyKeyChanges(connection, keyChanges));
+    },
+
+    delete: async (id: number, keyChanges?: GuestKeyChange[]): Promise<void> => {
+      await runTransaction(async connection => {
+        await connection.execute("delete from `guests` where id = ?", [id]);
+        await applyKeyChanges(connection, keyChanges);
+      });
     },
   },
 
@@ -650,8 +665,14 @@ const mariaDbServer = {
       );
     },
 
-    create: async (guestStatus: CreateGuestStatus): Promise<GuestStatus> => {
-      return insertById<GuestStatus>("guest_statuses", guestStatus, guestStatusColumns);
+    create: async (guestStatus: CreateGuestStatus, keyChanges?: GuestKeyChange[]): Promise<GuestStatus> => {
+      return runTransaction(async connection => {
+        const created = await insertByIdWithConnection<GuestStatus>(
+          connection, "guest_statuses", guestStatus, guestStatusColumns
+        );
+        await applyKeyChanges(connection, keyChanges);
+        return created;
+      });
     },
   },
 

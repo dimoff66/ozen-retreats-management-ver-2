@@ -7,6 +7,7 @@ import type { CreateRoom, House, Room } from "@/services/database";
 type RoomFormProps = {
   room: Room | null;
   houses: House[];
+  actionError: string;
   onSaveActionClick: (data: CreateRoom) => Promise<void>;
   onCancelActionClick: () => void;
 };
@@ -71,6 +72,7 @@ export default function RoomForm(props: RoomFormProps) {
           <label className="project-form-field"><span>{strRoomNumber}</span><input value={roomNumber} onChange={onRoomNumberChange} maxLength={3} required /></label>
           <label className="project-form-field"><span>{strHouse}</span><select value={houseId} onChange={onHouseChange} required><option value="">{strSelectHouse}</option>{props.houses.map(house => <option key={house.id} value={house.id}>{house.name}</option>)}</select></label>
           <label className="project-checkbox-field"><input type="checkbox" checked={isAvailable} onChange={onAvailableChange} /><span>{strAvailable}</span></label>
+          {props.actionError && <div role="alert" className="text-red-600">{props.actionError}</div>}
           <div className="project-form-footer"><button type="button" onClick={props.onCancelActionClick} className="project-action-button project-action-button-secondary">{strCancel}</button><button type="submit" disabled={isSaving} className="project-action-button project-action-button-primary">{strSave}</button></div>
         </form>
       </div>

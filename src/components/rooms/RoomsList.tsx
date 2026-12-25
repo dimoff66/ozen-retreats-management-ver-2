@@ -19,6 +19,7 @@ export default function RoomsList() {
   const strLoading = "Loading...";
   const strLoadError = "Failed to load rooms.";
   const strDeleteConfirm = "Delete selected room?";
+  const strSaveError = "Failed to save the room.";
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [houses, setHouses] = useState<House[]>([]);
@@ -27,6 +28,7 @@ export default function RoomsList() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadError, setIsLoadError] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const loadData = async () => {
     setIsLoading(true);
@@ -50,11 +52,13 @@ export default function RoomsList() {
   };
 
   const onAddActionClick = () => {
+    setActionError("");
     setEditingRoom(null);
     setIsFormOpen(true);
   };
 
   const onEditActionClick = (room: Room) => {
+    setActionError("");
     setEditingRoom(room);
     setIsFormOpen(true);
   };
@@ -79,10 +83,17 @@ export default function RoomsList() {
   const onSaveActionClick = async (data: CreateRoom) => {
     const isEditMode = editingRoom !== null;
 
-    if (isEditMode) {
-      await roomsService.updateRoom(editingRoom.id, data);
-    } else {
-      await roomsService.createRoom(data);
+    setActionError("");
+
+    try {
+      if (isEditMode) {
+        await roomsService.updateRoom(editingRoom.id, data);
+      } else {
+        await roomsService.createRoom(data);
+      }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : strSaveError);
+      return;
     }
 
     setIsFormOpen(false);
@@ -140,7 +151,7 @@ export default function RoomsList() {
           </table>
         </div>
       )}
-      {isFormOpen && <RoomForm room={editingRoom} houses={houses} onSaveActionClick={onSaveActionClick} onCancelActionClick={onCancelActionClick} />}
+      {isFormOpen && <RoomForm room={editingRoom} houses={houses} actionError={actionError} onSaveActionClick={onSaveActionClick} onCancelActionClick={onCancelActionClick} />}
     </section>
   );
 }

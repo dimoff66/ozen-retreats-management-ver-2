@@ -37,18 +37,8 @@ export default function RetreatRoomsForm(props: RetreatRoomsFormProps) {
   const houses = retreatContext.snapshot?.houses ?? [];
   const rooms: Room[] = roomsService.sortRooms(retreatContext.snapshot?.rooms ?? [], houses);
   const guests = retreatContext.snapshot?.guests ?? [];
-  const latestStatuses = retreatContext.snapshot?.latestStatuses ?? new Map();
-  const occupiedRoomIds = new Set(
-    guests.flatMap(guest => {
-      if (!guest.room_id) {
-        return [];
-      }
-
-      const status = latestStatuses.get(guest.id);
-
-      return status?.status === "not_coming" ? [] : [guest.room_id];
-    })
-  );
+  // Any assigned guest blocks disabling, whatever the status.
+  const occupiedRoomIds = new Set(guests.flatMap(guest => guest.room_id ? [guest.room_id] : []));
   const [settingsOverride, setSettingsOverride] = useState<RoomSetting[] | null>(null);
   const [houseMaxGuests, setHouseMaxGuests] = useState<Record<number, number>>({});
   const [isSaving, setIsSaving] = useState(false);

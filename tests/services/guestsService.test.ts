@@ -1,3 +1,4 @@
+import retreatRoomsService from "@/services/retreatRoomsService";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import guestsService from "@/services/guestsService";
 import {
@@ -49,6 +50,7 @@ describe("guestsService", () => {
       arrival_date: null,
       diet_notes: null,
       room_id: 10,
+      key_status: "none" as const,
       created_at: "",
     };
     const secondGuest = { ...firstGuest, id: 2, name: "Second", room_id: 11 };
@@ -56,6 +58,44 @@ describe("guestsService", () => {
     expect(guestsService.canSwapGuests(firstGuest, secondGuest, "booked", "arrived")).toBe(true);
     expect(guestsService.canSwapGuests(firstGuest, secondGuest, "booked", "not_coming")).toBe(false);
     expect(guestsService.canSwapGuests(firstGuest, firstGuest, "booked", "booked")).toBe(false);
+  });
+
+  it("keeps the room key flag until it is changed explicitly", async () => {
+    const guest = await guestsService.createGuest({
+      retreat_id: context.retreat.id,
+      name: `__TEST__ ${context.runId} key`,
+      room_id: context.rooms.cone1.id,
+    }, context.adminUserId);
+
+    expect(guest.key_status).toBe("none");
+
+    await guestsService.updateGuest(guest.id, { key_status: "issued" }, context.adminUserId);
+    const renamed = await guestsService.updateGuest(guest.id, { name: `__TEST__ ${context.runId} key 2` }, context.adminUserId);
+
+    expect(renamed.key_status).toBe("issued");
+
+    const cleared = await guestsService.updateGuest(guest.id, { key_status: "returned" }, context.adminUserId);
+
+    expect(cleared.key_status).toBe("returned");
+  });
+
+  it("rejects a move into a full room", async () => {
+    const roomId = context.rooms.cone1.id;
+    const retreatRooms = await retreatRoomsService.getRetreatRooms(context.retreat.id);
+    const maxGuests = retreatRooms.find(item => item.room_id === roomId)?.max_guests ?? 0;
+
+    for (let index = 0; index < maxGuests; index += 1) {
+      await guestsService.createGuest({
+        retreat_id: context.retreat.id, name: `__TEST__ ${context.runId} full ${index}`, room_id: roomId,
+      }, context.adminUserId);
+    }
+
+    const extra = await guestsService.createGuest({
+      retreat_id: context.retreat.id, name: `__TEST__ ${context.runId} extra`,
+    }, context.adminUserId);
+
+    await expect(guestsService.updateGuest(extra.id, { room_id: roomId }, context.adminUserId))
+      .rejects.toThrow("No free places");
   });
 
   // Проверяем, что гость без комнаты создаётся без автоматической записи booked в истории статусов.

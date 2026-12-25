@@ -66,6 +66,8 @@ type RetreatContextValue = {
   updateGuest: (guestId: number, changes: UpdateGuest) => Promise<void>;
   swapRooms: (firstGuestId: number, secondGuestId: number) => Promise<void>;
   deleteGuest: (guestId: number) => Promise<void>;
+  giveKey: (guestId: number) => Promise<void>;
+  returnKey: (guestId: number) => Promise<void>;
   applyStatusAction: (
     guestId: number,
     currentStatus: GuestStatusValue,
@@ -194,6 +196,14 @@ export function RetreatProvider(props: RetreatProviderProps) {
   const swapRooms = useCallback(async (firstGuestId: number, secondGuestId: number) => {
     await runMutation(() => guestsService.swapRooms(firstGuestId, secondGuestId, currentUser.id));
   }, [currentUser.id, runMutation]);
+
+  const giveKey = useCallback(async (guestId: number) => {
+    await runMutation(() => guestsService.giveKey(guestId));
+  }, [runMutation]);
+
+  const returnKey = useCallback(async (guestId: number) => {
+    await runMutation(() => guestsService.returnKey(guestId));
+  }, [runMutation]);
 
   const deleteGuest = useCallback(async (guestId: number) => {
     await runMutation(() => guestsService.deleteGuest(guestId));
@@ -366,6 +376,8 @@ export function RetreatProvider(props: RetreatProviderProps) {
     updateGuest,
     swapRooms,
     deleteGuest,
+    giveKey,
+    returnKey,
     applyStatusAction,
     saveRooms,
     createTaxiRide,
@@ -385,6 +397,8 @@ export function RetreatProvider(props: RetreatProviderProps) {
     updateGuest,
     swapRooms,
     deleteGuest,
+    giveKey,
+    returnKey,
     applyStatusAction,
     findGuest,
     findHouse,

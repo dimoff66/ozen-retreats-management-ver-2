@@ -48,6 +48,7 @@ export default function ManagerArrivalPanel(props: ManagerArrivalPanelProps) {
   const strTitle = props.mode === "meeting" ? "Meeting" : "Check in";
   const strLoading = "Loading...";
   const strLoadError = "Failed to load meeting data.";
+  const strKeyError = "Failed to update the key.";
   const strStatusError = "Failed to update guest status.";
   const strNoRides = "No taxi rides for this retreat.";
   const strNoGuests = "No guests available.";
@@ -134,6 +135,27 @@ export default function ManagerArrivalPanel(props: ManagerArrivalPanelProps) {
     }
   };
 
+  const onKeyAction = async (guestId: number, command: (id: number) => Promise<void>) => {
+    if (pendingGuestIds.has(guestId)) {
+      return;
+    }
+
+    setPendingGuestIds(current => new Set(current).add(guestId));
+    setError("");
+
+    try {
+      await command(guestId);
+    } catch {
+      setError(strKeyError);
+    } finally {
+      setPendingGuestIds(current => {
+        const next = new Set(current);
+        next.delete(guestId);
+        return next;
+      });
+    }
+  };
+
   const onGuestMenuAction = (
     guestRow: GuestRow,
     action: GuestAction
@@ -141,6 +163,11 @@ export default function ManagerArrivalPanel(props: ManagerArrivalPanelProps) {
     if (action === "move_room" || action === "swap_room") {
       setMapGuest(guestRow.guest);
       setMapSelectionMode(action === "move_room" ? "room" : "guest");
+      return;
+    }
+
+    if (action === "give_key" || action === "return_key") {
+      void onKeyAction(guestRow.guest.id, action === "give_key" ? retreatContext.giveKey : retreatContext.returnKey);
       return;
     }
 
@@ -307,6 +334,7 @@ export default function ManagerArrivalPanel(props: ManagerArrivalPanelProps) {
       statusBadgeClassName: guestStatusesService.getStatusBadgeClassName(guestRow.status),
       isPending: pendingGuestIds.has(guestRow.guest.id),
       showStatus: true,
+      keyStatus: guestRow.guest.key_status,
       fallbackCaption: props.mode === "check-in"
         && guestRow.houseId !== null
         && guestRow.status === "checked_in"

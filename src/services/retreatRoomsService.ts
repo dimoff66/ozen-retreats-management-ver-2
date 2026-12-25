@@ -13,33 +13,16 @@ const retreatRoomsService = {
     return db.retreatRooms.getByRetreatId(retreatId);
   },
 
-  // Синхронизирует настройки комнат ретрита и запрещает отключать комнату, занятую гостем не в статусе not_coming.
+  // Синхронизирует настройки комнат ретрита и запрещает отключать комнату, за которой закреплён гость в любом статусе.
   saveRetreatRooms: async (
     retreatId: number,
     settings: RetreatRoomSetting[]
   ): Promise<void> => {
-    const [currentRetreatRooms, guests, statuses] = await Promise.all([
+    const [currentRetreatRooms, guests] = await Promise.all([
       db.retreatRooms.getByRetreatId(retreatId),
       db.guests.getByRetreatId(retreatId),
-      db.guestStatuses.getByRetreatId(retreatId),
     ]);
-    const latestStatuses = new Map<number, string>();
-
-    statuses.forEach(status => {
-      if (!latestStatuses.has(status.guest_id)) {
-        latestStatuses.set(status.guest_id, status.status);
-      }
-    });
-
-    const occupiedRoomIds = new Set(
-      guests.flatMap(guest => {
-        if (!guest.room_id) {
-          return [];
-        }
-
-        return latestStatuses.get(guest.id) === "not_coming" ? [] : [guest.room_id];
-      })
-    );
+    const occupiedRoomIds = new Set(guests.flatMap(guest => guest.room_id ? [guest.room_id] : []));
     const unavailableOccupiedRoom = settings.find(setting => (
       !setting.isAvailable && occupiedRoomIds.has(setting.roomId)
     ));

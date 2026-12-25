@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import GuestCardMenu from "@/components/common/GuestCardMenu";
 import KeyBadge from "@/components/common/KeyBadge";
 import type { KeyStatus } from "@/services/guestKeysService";
@@ -15,6 +16,7 @@ export type RoomingGuestCardRow = {
   isPending: boolean;
   isDimmed: boolean;
   menuActions: GuestMenuAction[];
+  onEdit?: () => void;
 };
 
 export default function RoomingGuestCard(props: { guest: RoomingGuestCardRow }) {
@@ -23,11 +25,23 @@ export default function RoomingGuestCard(props: { guest: RoomingGuestCardRow }) 
   const strDiet = "Diet:";
   const guest = props.guest;
 
+  // The whole card opens the form, except the context menu.
+  const onCardClick = (event: MouseEvent<HTMLElement>) => {
+    if (!(event.target as HTMLElement).closest("details")) {
+      guest.onEdit?.();
+    }
+  };
+
   return (
-    <article className={`project-rooming-guest ${guest.isDimmed ? "project-rooming-dim" : ""}`}>
+    <article
+      onClick={onCardClick}
+      className={`project-rooming-guest ${guest.onEdit ? "project-rooming-editable" : ""} ${guest.isDimmed ? "project-rooming-dim" : ""}`}
+    >
       <div className="project-rooming-guest-title">
         <div className="project-rooming-guest-name">
-          <strong title={guest.name}>{guest.name}</strong>
+          {guest.onEdit
+            ? <button type="button" title={guest.name} className="project-rooming-name-button">{guest.name}</button>
+            : <strong title={guest.name}>{guest.name}</strong>}
           {guest.isOrganizer && <span role="img" aria-label={strOrganizer} className="project-rooming-star">★</span>}
         </div>
         <span className={`project-card-status ${guest.statusClassName}`}><i />{guest.statusLabel}</span>

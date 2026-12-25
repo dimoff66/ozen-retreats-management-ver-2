@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import type { ChangeEvent } from "react";
+import GuestForm from "@/components/guests/GuestForm";
 import HouseMapView from "@/components/houseMaps/HouseMapView";
 import RoomingGuestCard from "@/components/rooming/RoomingGuestCard";
 import RoomingVacantCard from "@/components/rooming/RoomingVacantCard";
 import { useCurrentUser } from "@/contexts/CurrentUserContext";
 import { useRetreat } from "@/contexts/RetreatContext";
-import type { Guest, Room } from "@/services/database";
+import type { CreateGuest, Guest, Room } from "@/services/database";
 import type { GuestAction } from "@/services/guestActionsService";
 import guestsService from "@/services/guestsService";
 import guestStatusesService from "@/services/guestStatusesService";
@@ -41,6 +42,8 @@ export default function RoomingPanel(props: RoomingPanelProps) {
   const [pendingGuestIds, setPendingGuestIds] = useState<Set<number>>(new Set());
   const [actionError, setActionError] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
+  // guest is null for a new guest; roomId presets the room of a new one.
+  const [guestForm, setGuestForm] = useState<{ guest: Guest | null; roomId: number | null } | null>(null);
   const [query, setQuery] = useState("");
   // Separate from `collapsed`, so clearing the search restores the previous state.
   const [searchCollapsed, setSearchCollapsed] = useState<Set<string>>(new Set());
@@ -129,6 +132,27 @@ export default function RoomingPanel(props: RoomingPanelProps) {
     setIsAssigning(false);
   };
 
+  const onFormCancelActionClick = () => {
+    setGuestForm(null);
+    setActionError("");
+  };
+
+  const onFormSaveActionClick = async (data: CreateGuest) => {
+    setActionError("");
+
+    try {
+      if (guestForm?.guest) {
+        await retreatContext.updateGuest(guestForm.guest.id, data);
+      } else {
+        await retreatContext.createGuest(data);
+      }
+
+      setGuestForm(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : strActionError);
+    }
+  };
+
   const onRoomSelectActionClick = async (room: Room) => {
     if (mapSelection) {
       await retreatContext.updateGuest(mapSelection.guest.id, { room_id: room.id });
@@ -147,6 +171,13 @@ export default function RoomingPanel(props: RoomingPanelProps) {
     setMapSelection(null);
   };
 
+  const canEdit = currentUser ? guestsService.canManageGuestRecords(currentUser.role) : false;
+
+  const openGuestForm = (guest: Guest | null, roomId: number | null) => {
+    setActionError("");
+    setGuestForm({ guest, roomId });
+  };
+
   const prepareGuest = (guest: Guest) => {
     const status = snapshot.latestStatuses.get(guest.id)?.status ?? "booked";
 
@@ -159,6 +190,7 @@ export default function RoomingPanel(props: RoomingPanelProps) {
       arrivalText: roomingService.getArrivalText(guest, snapshot.taxiGuests, snapshot.taxiRides) || strNoValue,
       dietText: guest.diet_notes || strNoValue,
       isPending: pendingGuestIds.has(guest.id),
+      onEdit: canEdit ? () => openGuestForm(guest, guest.room_id) : undefined,
       menuActions: currentUser
         ? guestsService.getGuestMenuActions(guest, currentUser.role, status, onGuestAction)
         : [],
@@ -190,6 +222,7 @@ export default function RoomingPanel(props: RoomingPanelProps) {
         vacantPlaces: Array.from({ length: room.vacantCount }, (_, index) => ({
           key: `vacant-${index}`,
           onGuestSelect: (guestId: number) => void onVacantGuestSelect(guestId, room.id),
+          onNewGuest: () => openGuestForm(null, room.id),
         })),
       })),
     };
@@ -252,7 +285,7 @@ export default function RoomingPanel(props: RoomingPanelProps) {
             <small>{house.summary}</small>
           </button>
           {house.isOpen && (
-            <div className="project-rooming-grid">
+            <div className="project-rooming-rooms">
               {house.rooms.map(room => (
                 <div key={room.id} className="project-rooming-room">
                   <div className="project-rooming-room-heading">
@@ -270,6 +303,7 @@ export default function RoomingPanel(props: RoomingPanelProps) {
                       isDimmed={rooming.isSearching}
                       isDisabled={isAssigning}
                       onGuestSelect={place.onGuestSelect}
+                      onNewGuest={place.onNewGuest}
                     />
                   ))}
                 </div>
@@ -278,6 +312,15 @@ export default function RoomingPanel(props: RoomingPanelProps) {
           )}
         </section>
       ))}
+      {guestForm && retreatContext.retreat && (
+        <GuestForm
+          guest={guestForm.guest}
+          retreatId={retreatContext.retreat.id}
+          initialRoomId={guestForm.roomId}
+          onSaveActionClick={onFormSaveActionClick}
+          onCancelActionClick={onFormCancelActionClick}
+        />
+      )}
     </div>
   );
 }

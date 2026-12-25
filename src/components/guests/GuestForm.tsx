@@ -10,6 +10,7 @@ import type { CreateGuest, Guest, Room } from "@/services/database";
 type GuestFormProps = {
   guest: Guest | null;
   retreatId: number;
+  initialRoomId?: number | null;
   onSaveActionClick: (data: CreateGuest) => Promise<void>;
   onCancelActionClick: () => void;
 };
@@ -42,7 +43,7 @@ export default function GuestForm(props: GuestFormProps) {
   const [isOrganizer, setIsOrganizer] = useState(props.guest?.is_organizer ?? false);
   const [arrivalDate, setArrivalDate] = useState(props.guest?.arrival_date ?? "");
   const [dietNotes, setDietNotes] = useState(props.guest?.diet_notes ?? "");
-  const [roomId, setRoomId] = useState(props.guest?.room_id?.toString() ?? "");
+  const [roomId, setRoomId] = useState((props.guest ? props.guest.room_id : props.initialRoomId)?.toString() ?? "");
   // null: the checkbox was not touched, so key_status is not sent and a newer key stays where it is.
   const [keyChoice, setKeyChoice] = useState<KeyStatus | null>(null);
   const [isRoomMapOpen, setIsRoomMapOpen] = useState(false);

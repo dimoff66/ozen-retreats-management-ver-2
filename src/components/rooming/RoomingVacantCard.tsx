@@ -7,17 +7,20 @@ type RoomingVacantCardProps = {
   isDisabled: boolean;
   isDimmed: boolean;
   onGuestSelect: (guestId: number) => void;
+  onNewGuest: () => void;
 };
 
 export default function RoomingVacantCard(props: RoomingVacantCardProps) {
   const strVacant = "vacant";
   const strSelectGuest = "Select guest";
-  const strNoGuests = "No guests";
+  const strNewGuest = "New guest";
   const strAssign = "Assign guest to";
-  const hasGuests = props.guests.length > 0;
+  const newGuestValue = "new";
 
   const onSelectChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (event.target.value) {
+    if (event.target.value === newGuestValue) {
+      props.onNewGuest();
+    } else if (event.target.value) {
       props.onGuestSelect(Number(event.target.value));
     }
   };
@@ -30,10 +33,11 @@ export default function RoomingVacantCard(props: RoomingVacantCardProps) {
           <select
             value=""
             onChange={onSelectChange}
-            disabled={props.isDisabled || !hasGuests}
+            disabled={props.isDisabled}
             aria-label={`${strAssign} ${props.roomName}`}
           >
-            <option value="">{hasGuests ? strSelectGuest : strNoGuests}</option>
+            <option value="">{strSelectGuest}</option>
+            <option value={newGuestValue}>{strNewGuest}</option>
             {props.guests.map(guest => <option key={guest.id} value={guest.id}>{guest.name}</option>)}
           </select>
         )}

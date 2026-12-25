@@ -3127,3 +3127,7 @@ input:focus-visible {
 .project-rooming-summary { display: flex; flex-wrap: wrap; gap: 6px 24px; color: #3e4e43; font-weight: 600; }
 
 .project-key-badge.project-key-badge-returned { background: #f1e8fb; color: #6b3fa0; }
+
+.project-rooming-rooms { display: flex; flex-direction: column; gap: 16px; }
+.project-rooming-editable { cursor: pointer; }
+.project-rooming-name-button { overflow: hidden; font-weight: 700; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
